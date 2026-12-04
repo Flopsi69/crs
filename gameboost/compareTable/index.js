@@ -38,13 +38,19 @@ const MOBILE_VIEW_QUERY = '(max-width: 899px)'
      lst(label, field)          list joined with ", "
      yes(label, field)          boolean -> Yes / No
      rnk(label, tier, division) rank "Tier Division"
-   Options: { best: 'max' | 'min' | null, zeroMissing: true, suffix: '%' }
+     lnk(label, field, noun)    "View N <noun>" link to the account page, N = the count in `field`
+     tag(label, field, tagName) Yes when the list `field` has `tagName`, otherwise "Not specified"
+   Options: { best: 'max' | 'min' | null, zeroMissing: true, suffix: '%',
+              plain: true (no thousands separator, e.g. a year),
+              nullAsZero: true (a missing value is shown as 0, as the listing card does) }
    ========================================================================== */
 const num = (label, field, o = {}) => ({ label, field, type: 'count', best: 'max', ...o })
 const txt = (label, field, o = {}) => ({ label, field, type: 'text', ...o })
 const lst = (label, field, o = {}) => ({ label, field, type: 'list', ...o })
 const yes = (label, field, o = {}) => ({ label, field, type: 'bool', ...o })
 const rnk = (label, field, divField) => ({ label, field, divField, type: 'rank' })
+const lnk = (label, field, noun) => ({ label, field, noun, type: 'link' })
+const tag = (label, field, tagName) => ({ label, field, tagName, type: 'tag' })
 
 const GAMES = {
   fortnite: {
@@ -52,7 +58,8 @@ const GAMES = {
     key: [
       txt('Platform', 'platform'),
       num('Outfits / Skins', 'outfits_count'),
-      num('V-Bucks', 'v_bucks_count'),
+      lnk('Notable outfits', 'outfits_count', 'outfits'),
+      num('V-Bucks', 'v_bucks_count', { nullAsZero: true }),
       num('Account level', 'account_level')
     ],
     contents: [
@@ -65,7 +72,10 @@ const GAMES = {
     ],
     access: [
       lst('Account type', 'account_tags'),
-      lst('Linkable platforms', 'linkable_platforms')
+      lst('Linkable platforms', 'linkable_platforms'),
+      // the Founder's Pack is the edition that includes Save the World
+      tag('Save the World', 'account_tags', "Founder's Pack"),
+      tag('Email changeable', 'account_tags', 'Instant Email Change')
     ],
     extra: [num('Loadings / Banners', 'loadings_count')]
   },
@@ -262,7 +272,7 @@ const GAMES = {
     ],
     access: [txt('Login method', 'login_method')],
     extra: [
-      num('Account year', 'account_year', { best: null, zeroMissing: true }),
+      num('Account year', 'account_year', { best: null, zeroMissing: true, plain: true }),
       txt('Level-up method', 'level_up_method'),
       num('Experience', 'experience_count')
     ]
@@ -275,7 +285,9 @@ const SELLER_ROWS = [
   { label: 'Seller', type: 'seller' },
   { label: 'Seller rating', type: 'rating' },
   { label: 'Successful sales', type: 'sales' },
-  { label: 'Delivery', type: 'delivery' }
+  { label: 'Delivery', type: 'delivery' },
+  // Not account data: the site promises the same 14-day warranty on every account (decision with the client)
+  { label: 'Warranty', type: 'warranty' }
 ]
 
 const SECTIONS = [
@@ -290,7 +302,7 @@ const SECTIONS = [
 const styles = /* css */ `
   /* ---------- Theme tokens ----------
      Default = the Figma design (site "dark" theme). The other site themes (html.blue / .purple / .light /
-     .halloween) take their colours from the site's own CSS variables, so the experiment follows the theme. */
+     .halloween / .xmas) take their colours from the site's own CSS variables, so the experiment follows the theme. */
   html {
     --lav-bg: #0e1015; --lav-fg: #f4f6fa; --lav-fg-soft: rgba(250,250,250,.9); --lav-fg-2: #bdc7d5; --lav-fg-3: #a1a1aa; --lav-fg-mute: #7d8aa0;
     --lav-surface: #131a24; --lav-surface-2: #1c2633; --lav-surface-3: #2a3a4f; --lav-field: #0e131b; --lav-head: #131a24;
@@ -300,7 +312,7 @@ const styles = /* css */ `
     --lav-float-bg: rgba(14,18,32,.8); --lav-sep: rgba(255,255,255,.1); --lav-btn-border: rgba(255,255,255,.52); --lav-btn-border-hover: #fff;
     --lav-best: #005b40; --lav-on-best: #f4f5f7; --lav-ok: #43e88c; --lav-star: #ffd341; --lav-warn-fg: #fbbf24; --lav-thumb-shadow: #010f34;
   }
-  html.blue, html.purple, html.light, html.halloween {
+  html.blue, html.purple, html.light, html.halloween, html.xmas {
     --lav-bg: hsl(var(--background)); --lav-fg: hsl(var(--foreground)); --lav-fg-soft: hsl(var(--foreground) / .9);
     --lav-fg-2: hsl(var(--muted-foreground)); --lav-fg-3: hsl(var(--muted-foreground)); --lav-fg-mute: hsl(var(--muted-foreground) / .8);
     --lav-surface: hsl(var(--card-surface)); --lav-surface-2: hsl(var(--secondary)); --lav-surface-3: hsl(var(--secondary-hover));
@@ -459,6 +471,12 @@ const styles = /* css */ `
     .lav-pop__sub { display: block; }
     .lav-pop__tag { display: none; }
   }
+  /* small phones (375px): give the game name enough room ("League of Legends") */
+  @media (max-width: 420px) {
+    .lav-pop__logo { width: 40px; height: 44px; }
+    .lav-pop .lav-pill { width: 78px; }
+    .lav-pop .lav-chip { margin-right: 4px; }
+  }
 
   /* ---------- Toast ---------- */
   .lav-toast {
@@ -498,10 +516,16 @@ const styles = /* css */ `
   .lav-toast.is-warn .lav-toast__icon { background: #f59e0b; color: #1a1306; }
   .lav-toast.is-warn .lav-toast__link { color: var(--lav-warn-fg) !important; }
   @media (max-width: 639px) {
-    .lav-toast { left: 16px; right: 16px; gap: 10px; justify-content: space-between; }
+    .lav-toast { left: 16px; right: 16px; gap: 8px; padding: 8px 10px; justify-content: space-between; }
+    .lav-toast__main { gap: 10px; flex: 1 1 auto; min-width: 0; }
     .lav-toast__thumbs { display: none; }
-    .lav-toast__link { margin-left: 0; }
-    .lav-toast__title, .lav-toast__desc { white-space: normal; }
+    .lav-toast__link { margin-left: 0; gap: 6px; font-size: 11px; flex: none; }
+    /* one line each, as in the design; the text column gives way before the link does */
+    .lav-toast__title, .lav-toast__desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  /* below ~360px the one-line text cannot fit next to the link: let it wrap instead of cutting it off */
+  @media (max-width: 359px) {
+    .lav-toast__desc { white-space: normal; }
   }
 
   /* ---------- Compare view ---------- */
@@ -559,7 +583,7 @@ const styles = /* css */ `
   .lav-plus { display: none; width: 40px; height: 40px; flex: none; border-radius: 6px; background: var(--lav-primary); color: var(--lav-on-primary) !important; align-items: center; justify-content: center; text-decoration: none !important; font-size: 18px; }
 
   /* accounts row (cards) */
-  .lav-cards { display: grid; grid-template-columns: 264px repeat(4, minmax(0, 1fr)); padding: 20px 0 19px; }
+  .lav-cards { display: grid; grid-template-columns: 264px repeat(var(--m, 4), minmax(0, calc((100% - 264px) / 4))); padding: 20px 0 19px; }
   .lav-cardslot { padding: 0 10px; display: flex; min-width: 0; box-sizing: border-box; }
   .lav-cardslot > * { flex: 1; min-width: 0; }
   .lav-card {
@@ -583,8 +607,8 @@ const styles = /* css */ `
   .lav-val .lav-star { color: var(--lav-star); display: inline-flex; }
   .lav-star, .lav-card__seller .lav-star { color: var(--lav-star); }
   .lav-card__seller .lav-star .lav-ico { font-size: 15px; vertical-align: -2px; }
-  .lav-card__buy { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
-  .lav-price { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+  .lav-card__buy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+  .lav-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 3px; white-space: nowrap; min-width: 0; }
   .lav-card .lav-price b {
     font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -.75px;
     background: linear-gradient(to left, var(--lav-fg), var(--lav-fg-3)); -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -595,6 +619,17 @@ const styles = /* css */ `
     background: var(--lav-primary); color: var(--lav-on-primary) !important; font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none !important; white-space: nowrap; flex: none;
   }
   @media (hover: hover) { .lav-buy-btn:hover { background: var(--lav-primary-hover); } }
+  .lav-buy-btn { margin-left: auto; }
+  /* Laptop widths: four cards are narrow, so price and Buy Now no longer fit side by side (long prices like €2.201,00 pushed the
+     button out of the card). Stack them like the mobile design: price on top, full-width button. */
+  @media (min-width: 900px) and (max-width: 1399px) {
+    .lav-card:not(.lav-card--compact) .lav-card__buy { flex-direction: column; align-items: stretch; gap: 8px; }
+    .lav-card:not(.lav-card--compact) .lav-buy-btn { width: 100%; margin-left: 0; }
+  }
+  @media (min-width: 900px) and (max-width: 1099px) {
+    .lav-card { padding: 12px; }
+    .lav-card .lav-price b { font-size: 18px; letter-spacing: -.5px; }
+  }
   .lav-addslot {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 268px;
     border: 1.5px dashed var(--lav-line-2); border-radius: 12px; text-decoration: none !important; color: var(--lav-fg) !important;
@@ -612,7 +647,7 @@ const styles = /* css */ `
   .lav-table { display: flex; flex-direction: column; gap: 26px; }
   .lav-sec { border: 1.5px solid var(--lav-line); border-radius: 12px; overflow: clip; }
   .lav-row {
-    --rowbg: var(--lav-row); display: grid; grid-template-columns: 264px repeat(4, minmax(0, 1fr)); align-items: stretch;
+    --rowbg: var(--lav-row); display: grid; grid-template-columns: 264px repeat(var(--m, 4), minmax(0, calc((100% - 264px) / 4))); align-items: stretch;
     min-height: 50.4px; background: var(--rowbg); border-top: 1px solid var(--lav-line);
   }
   .lav-row.is-alt { --rowbg: var(--lav-row-alt); }
@@ -624,6 +659,8 @@ const styles = /* css */ `
   .lav-cell { display: flex; align-items: center; padding: 8px 12px 8px 32px; border-left: 1px solid var(--lav-line); min-width: 0; font-size: 19px; font-weight: 500; color: var(--lav-fg); }
   .lav-val { display: inline-flex; align-items: center; gap: 10px; border-radius: 6px; line-height: 1.35; min-width: 0; word-break: break-word; }
   .lav-val.is-best { background: var(--lav-best); color: var(--lav-on-best); padding: 4px 13px; font-weight: 800; margin-left: -13px; }
+  .lav-vlink { color: var(--lav-link) !important; text-decoration: none !important; font-weight: 600; }
+  @media (hover: hover) { .lav-vlink:hover { text-decoration: underline !important; } }
   .lav-val--na { color: var(--lav-fg-mute); font-size: .85em; }
   .lav-val .lav-ico { font-size: 22px; }
   .lav-val .lav-ok { color: var(--lav-ok); display: inline-flex; }
@@ -727,6 +764,15 @@ const styles = /* css */ `
     .lav-compact .lav-addslot { border: 0; flex-direction: row; justify-content: center; margin-left: 4px; } /* 4px evens out the slot's 2px / 6px side padding */
     .lav-compact .lav-addslot b, .lav-compact .lav-addslot span { display: none; }
   }
+  .lav-toggle > span:first-child, .lav-clear { white-space: nowrap; }
+  @media (max-width: 360px) {
+    .lav-actions { gap: 8px; }
+    .lav-toggle { gap: 8px; font-size: 12px; }
+    .lav-switch { width: 40px; height: 23px; }
+    .lav-switch::after { top: 3px; left: 3px; width: 17px; height: 17px; }
+    .lav-toggle[aria-checked="true"] .lav-switch::after { transform: translateX(17px); }
+    .lav-clear { padding: 0 10px; font-size: 12px; }
+  }
   .lav-ctitle { display: none; }
   @media ${MOBILE_VIEW_QUERY} {
     .lav-card--compact .lav-cinfo { gap: 1px; }
@@ -752,6 +798,8 @@ const lav = {
   pendingScroll: null,
   syncSrc: null,
   syncTs: 0,
+  viewCur: null, // currency the comparison was last rendered in
+  popByHover: false, // the dropdown was opened by hovering the nav icon
   accountCache: {} // id -> raw account objects seen on PLP/PDP
 }
 
@@ -939,6 +987,38 @@ function parsePrice(text) {
   }
   const n = parseFloat(s)
   return isNaN(n) ? null : n
+}
+
+// Prices are stored as they were when the account was added. The site can switch its display
+// currency afterwards (Site Settings), so they are converted with the site's own rates
+// (`exchange_rates`, the same ones it uses for `local_price`) when the comparison renders.
+function currentCurrency() {
+  return getPage()?.props?.display_currency || null
+}
+
+function convertAmount(amount, from, to) {
+  const rates = getPage()?.props?.exchange_rates
+  if (!rates) return null
+  if (from === 'EUR' && to === 'USD') return amount * rates.eur_to_usd
+  if (from === 'USD' && to === 'EUR') return amount * rates.usd_to_eur
+  return null
+}
+
+// Same formats as the site: "€2.201,00" / "$2,201.00"
+function formatMoney(amount, code) {
+  const opts = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+  return code === 'EUR' ? '€' + amount.toLocaleString('de-DE', opts) : '$' + amount.toLocaleString('en-US', opts)
+}
+
+function withCurrentPrice(acc) {
+  const to = currentCurrency()
+  const from = acc.curCode
+  if (!to || !from || from === to || acc.priceNum == null) return acc
+  const converted = convertAmount(acc.priceNum, from, to)
+  if (converted === null) return acc
+  const num = Math.round(converted * 100) / 100
+  const text = formatMoney(num, to)
+  return { ...acc, price: text, priceNum: num, cur: text.replace(/[\d.,\s]/g, ''), curCode: to }
 }
 
 function esc(value) {
@@ -1153,9 +1233,12 @@ function readDomContext(btn) {
     }
   }
   // PDP: price shown near the buy button (for quantity 1 only; otherwise it is a total)
-  const qty = _$('main input[role="spinbutton"]')
-  const priceEl = _$('main span.text-4xl')
-  const qtyOk = !qty || String(qty.value) === '1'
+  // The page has hidden duplicates (mobile / desktop blocks), so only visible elements count
+  const visible = (el) => el.getClientRects().length > 0
+  const qty = _$$('main input[role="spinbutton"]', document, true).find(visible)
+  const priceEl = _$$('main span.text-4xl', document, true).find(visible)
+  // with quantity > 1 the page shows a total: the snapshot then falls back to the account's unit price
+  const qtyOk = !qty || Number(qty.value) === 1
   return {
     priceText: priceEl && qtyOk ? priceEl.textContent.trim() : '',
     curCode: priceEl && qtyOk && priceEl.nextElementSibling ? priceEl.nextElementSibling.textContent.trim() : ''
@@ -1335,7 +1418,9 @@ function syncNav() {
   ref ? ref.insertAdjacentElement('beforebegin', wrap) : group.appendChild(wrap)
 
   wrap.addEventListener('mouseenter', () => {
-    if (canHoverOpen()) openPop()
+    if (!canHoverOpen()) return
+    lav.popByHover = !popIsOpen()
+    openPop()
   })
   wrap.addEventListener('mouseleave', hoverClosePop)
   updateBadge()
@@ -1404,6 +1489,7 @@ function openPop() {
 }
 
 function closePop() {
+  lav.popByHover = false
   if (!lav.root) return
   _$('.lav-pop', lav.root)?.classList.remove('is-open')
   _$('.lav-backdrop', lav.root)?.classList.remove('is-open')
@@ -1445,7 +1531,11 @@ function onDocClick(e) {
       onToggle(el)
       break
     case 'nav-btn':
-      popIsOpen() ? closePop() : openPop()
+      // Hovering already opened the dropdown: the natural click on the icon keeps it open
+      // (a later click closes it)
+      if (popIsOpen() && !lav.popByHover) closePop()
+      else openPop()
+      lav.popByHover = false
       break
     case 'close-pop':
       closePop()
@@ -1522,6 +1612,8 @@ function syncView() {
     } else {
       ensureView()
       updateOffsets()
+      // the site's currency was switched while the comparison is open
+      if (lav.viewCur !== currentCurrency()) renderView()
     }
   } else if (lav.viewSlug || document.body.classList.contains('lav-compare-open')) {
     closeView()
@@ -1592,6 +1684,8 @@ function cellValue(row, acc) {
       return acc.seller && acc.seller.sales != null
         ? { text: fmtNumber(+acc.seller.sales), num: +acc.seller.sales }
         : null
+    case 'warranty':
+      return { text: '14 days', icon: 'shield' }
     case 'delivery': {
       if (!acc.delivery || isMissing(acc.delivery.text)) return null
       const instant = acc.delivery.seconds === 0 || /instant/i.test(acc.delivery.text)
@@ -1599,14 +1693,15 @@ function cellValue(row, acc) {
     }
   }
 
-  const v = d[row.field]
+  let v = d[row.field]
+  if (isMissing(v) && row.type === 'count' && row.nullAsZero) v = 0
   if (isMissing(v)) return null
   switch (row.type) {
     case 'count': {
       const n = typeof v === 'number' ? v : Number(String(v).replace(/,/g, ''))
       if (!Number.isFinite(n)) return { text: String(v) }
       if (n === 0 && row.zeroMissing) return null
-      return { text: fmtNumber(n) + (row.suffix || ''), num: n }
+      return { text: (row.plain ? String(n) : fmtNumber(n)) + (row.suffix || ''), num: n }
     }
     case 'bool':
       return v === true || v === 'true' || v === 1
@@ -1614,6 +1709,13 @@ function cellValue(row, acc) {
         : { text: 'No' }
     case 'list':
       return { text: [].concat(v).join(', ') }
+    case 'link': {
+      const n = Number(v)
+      return Number.isFinite(n) && n > 0 ? { text: `View ${fmtNumber(n)} ${row.noun}`, href: acc.url } : null
+    }
+    case 'tag':
+      // only the positive case is known from the data, a missing tag is not a "No"
+      return [].concat(v).some((t) => String(t).toLowerCase() === row.tagName.toLowerCase()) ? { text: 'Yes', icon: 'ok' } : null
     case 'rank': {
       const div = d[row.divField]
       const unranked = /^unranked$/i.test(String(v))
@@ -1652,7 +1754,8 @@ function renderVal(v, isBest) {
       : v.icon
         ? getSvg(v.icon)
         : ''
-  return `<span class="lav-val${isBest ? ' is-best' : ''}">${icon}<span>${esc(v.text)}</span></span>`
+  const text = v.href ? `<a class="lav-vlink" href="${esc(v.href)}">${esc(v.text)}</a>` : esc(v.text)
+  return `<span class="lav-val${isBest ? ' is-best' : ''}">${icon}<span>${text}</span></span>`
 }
 
 function buildSections(slug, items) {
@@ -1715,8 +1818,9 @@ function renderView() {
   if (!slug) return
   const cfg = GAMES[slug]
   const g = getGroup(slug)
-  const items = g ? g.items : []
+  const items = g ? g.items.map(withCurrentPrice) : []
   const n = items.length
+  lav.viewCur = currentCurrency()
 
   // keep horizontal position over re-renders
   const prevTable = _$('[data-lav-scroll="table"]', view)
@@ -1790,10 +1894,8 @@ function renderView() {
           }</div>
           ${rows
             .map(({ row, vals, best }, idx) => {
-              const empties = Array.from(
-                { length: MAX_ITEMS - n },
-                (_, k) => `<div class="lav-cell lav-cell--empty${k ? ' lav-cell--more' : ''}">—</div>`
-              ).join('')
+              // one filler cell under the "Add account" slot, so the table has as many columns as the cards row
+              const empties = n < MAX_ITEMS ? '<div class="lav-cell lav-cell--empty">—</div>' : ''
               return `<div class="lav-row${idx % 2 ? ' is-alt' : ''}"><div class="lav-lbl"><span>${esc(row.label)}</span></div>${vals
                 .map((v, i) => `<div class="lav-cell">${renderVal(v, best.includes(i))}</div>`)
                 .join('')}${empties}</div>`
