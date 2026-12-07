@@ -4,8 +4,8 @@ console.debug('*** Experiment started ***')
 const config = {
   // dir: 'http://127.0.0.1:5500/<dir>/<project>',
   dir: 'https://flopsi69.github.io/crs/<dir>/<project>',
-  clarity: ['set', '', 'variant_1'],
-  debug: true
+  clarity: ['set', 'exp_comparison', 'variant_1'],
+  debug: false
 }
 
 // const orig = console.log
@@ -799,6 +799,9 @@ const lav = {
   syncSrc: null,
   syncTs: 0,
   viewCur: null, // currency the comparison was last rendered in
+  viewTracked: null, // game slug the comparison-page view event was sent for
+  seenSections: new Set(), // sections already reported as viewed
+  secObserver: null,
   popByHover: false, // the dropdown was opened by hovering the nav icon
   accountCache: {} // id -> raw account objects seen on PLP/PDP
 }
@@ -1245,6 +1248,58 @@ function readDomContext(btn) {
   }
 }
 
+/* ===================== Tracking helpers ===================== */
+// Where a Compare button lives, for the GA4 event location
+function compareBtnLoc(btn) {
+  if (btn.dataset.lavCtx === 'pdp') return 'PDP Main Offer'
+  const comp = String(getPage()?.component || '')
+  if (comp === PDP_COMPONENT) return 'PDP Carousel Product Card'
+  if (comp.startsWith(GAME_HOME_PREFIX)) return 'Game Hub Product Card'
+  return 'PLP Product Card'
+}
+
+// Plain links inside the comparison page (they carry no data-lav, the site / browser handles them)
+function trackViewLink(t) {
+  const a = t.closest('a')
+  if (!a || !lav.view || !lav.view.contains(a)) return
+  const sticky = !!a.closest('.lav-compact')
+  const cardLoc = sticky ? 'Sticky Comparison Card' : 'Comparison Card'
+  // `href` property = the resolved absolute URL
+  if (a.classList.contains('lav-addslot')) {
+    pushDataLayer('exp_comparison_add_more_click', a.href, 'click', sticky ? 'Sticky Add Account Tile' : 'Add Account Tile')
+  } else if (a.classList.contains('lav-plus')) {
+    pushDataLayer('exp_comparison_add_more_click', a.href, 'click', 'Comparison Toolbar')
+  } else if (a.closest('.lav-empty')) {
+    pushDataLayer('exp_comparison_browse_accounts_click', a.href, 'click', 'Empty Comparison')
+  } else if (a.classList.contains('lav-card__title')) {
+    pushDataLayer('exp_comparison_card_link_click', a.href, 'click', cardLoc)
+  } else if (a.classList.contains('lav-buy-btn')) {
+    pushDataLayer('exp_comparison_buy_click', a.href, 'click', cardLoc)
+  } else if (a.classList.contains('lav-vlink')) {
+    const label = _$('.lav-lbl', a.closest('.lav-row'))
+    pushDataLayer('exp_comparison_attribute_details_click', a.href, 'click', label ? label.textContent.trim() : '')
+  }
+}
+
+// Reports each table section once per opened comparison, when it scrolls into view
+function trackSections() {
+  if (lav.secObserver) lav.secObserver.disconnect()
+  if (!lav.view || !('IntersectionObserver' in window)) return
+  lav.secObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        const id = entry.target.dataset.sec
+        if (!entry.isIntersecting || lav.seenSections.has(id)) return
+        lav.seenSections.add(id)
+        const title = _$('.lav-row--head .lav-lbl span', entry.target)
+        pushDataLayer('exp_comparison_section_view', title ? title.textContent.trim() : id, 'view', 'Comparison Table')
+      })
+    },
+    { threshold: 0.3 }
+  )
+  _$$('.lav-sec', lav.view).forEach((sec) => lav.secObserver.observe(sec))
+}
+
 async function onToggle(btn) {
   if (btn.dataset.busy) return
   const id = btn.dataset.lavId
@@ -1252,12 +1307,15 @@ async function onToggle(btn) {
   if (!slug) return
 
   if (hasItem(slug, id)) {
+    pushDataLayer('exp_comparison_remove_click', 'Added', 'click', compareBtnLoc(btn))
     removeItem(slug, id)
     refreshAll()
     // keep the header toast in sync: count and thumbnails must not show the removed account
     showToast('removed', slug)
     return
   }
+
+  pushDataLayer('exp_comparison_add_click', 'Compare', 'click', compareBtnLoc(btn))
 
   const g = getGroup(slug)
   const dom = readDomContext(btn)
@@ -1367,6 +1425,7 @@ function showToast(kind, slug) {
       ? n ? `${items} left in comparison` : 'No accounts left to compare'
       : `${items} added to comparison`
   closePop()
+  if (full) pushDataLayer('exp_comparison_limit_view', title, 'view', 'Comparison Limit Toast')
   toast.className = 'lav-toast' + (full ? ' is-warn' : '')
   toast.innerHTML = /* html */ `
     <div class="lav-toast__main">
@@ -1467,6 +1526,7 @@ function renderPop() {
 }
 
 function openPop() {
+  const wasOpen = popIsOpen()
   clearTimeout(lav.popTimer)
   const pop = _$('.lav-pop', lav.root)
   const btn = _$('.lav-nav-btn')
@@ -1486,6 +1546,9 @@ function openPop() {
   pop.classList.add('is-open')
   _$('.lav-backdrop', lav.root).classList.add('is-open')
   btn.classList.add('is-open')
+  if (!wasOpen) {
+    pushDataLayer('exp_comparison_menu_view', groupsList().length ? 'Your comparisons' : 'No accounts to compare yet', 'view', 'Header')
+  }
 }
 
 function closePop() {
@@ -1510,6 +1573,7 @@ function popIsOpen() {
 function onDocClick(e) {
   const t = e.target
   if (!(t instanceof Element)) return
+  trackViewLink(t)
   const el = t.closest('[data-lav]')
 
   if (!el) {
@@ -1531,6 +1595,7 @@ function onDocClick(e) {
       onToggle(el)
       break
     case 'nav-btn':
+      pushDataLayer('exp_comparison_header_click', 'Compare', 'click', 'Header')
       // Hovering already opened the dropdown: the natural click on the icon keeps it open
       // (a later click closes it)
       if (popIsOpen() && !lav.popByHover) closePop()
@@ -1538,9 +1603,16 @@ function onDocClick(e) {
       lav.popByHover = false
       break
     case 'close-pop':
+      if (el.classList.contains('lav-pop__close')) pushDataLayer('exp_comparison_menu_close_click', 'Close button', 'click', 'Your Comparisons Menu')
       closePop()
       break
     case 'link':
+      pushDataLayer(
+        'exp_comparison_open_click',
+        el.href,
+        'click',
+        el.closest('.lav-pop') ? 'Your Comparisons Menu' : el.closest('.lav-toast.is-warn') ? 'Comparison Limit Toast' : 'Added to Compare Toast'
+      )
       // Inertia resets the scroll position on hash changes, remember it for when the view is closed
       if (!lav.viewSlug) lav.pendingScroll = window.scrollY
       closePop()
@@ -1554,19 +1626,23 @@ function onDocClick(e) {
       break
     }
     case 'game':
+      pushDataLayer('exp_comparison_game_select_click', GAMES[el.dataset.slug]?.name || el.dataset.slug, 'click', 'Game Selector')
       closeMenus()
       if (el.dataset.slug !== lav.viewSlug) location.hash = '#compare/' + el.dataset.slug
       break
     case 'remove':
+      pushDataLayer('exp_comparison_remove_click', 'Remove account', 'click', el.closest('.lav-compact') ? 'Sticky Comparison Card' : 'Comparison Card')
       removeItem(lav.viewSlug, el.dataset.id)
       refreshAll()
       break
     case 'clear':
+      pushDataLayer('exp_comparison_clear_all_click', 'Clear all', 'click', 'Comparison Page')
       clearGroup(lav.viewSlug)
       refreshAll()
       break
     case 'diff':
       lav.diffOnly = !lav.diffOnly
+      pushDataLayer('exp_comparison_differences_toggle_click', lav.diffOnly ? 'On' : 'Off', 'click', 'Comparison Page')
       renderView()
       break
     case 'dot':
@@ -1630,6 +1706,12 @@ function openView(slug) {
   hideToast(0)
   ensureView()
   document.body.classList.add('lav-compare-open')
+  if (lav.viewTracked !== slug) {
+    lav.viewTracked = slug
+    lav.seenSections = new Set()
+    const n = getGroup(slug)?.items.length || 0
+    pushDataLayer('exp_comparison_view', `${n} account${n === 1 ? '' : 's'}`, 'view', 'Comparison Page')
+  }
   renderView()
   updateOffsets()
   window.scrollTo(0, 0)
@@ -1637,6 +1719,8 @@ function openView(slug) {
 
 function closeView() {
   lav.viewSlug = null
+  lav.viewTracked = null
+  lav.secObserver?.disconnect()
   document.body.classList.remove('lav-compare-open')
   if (lav.view) lav.view.innerHTML = ''
   window.scrollTo(0, lav.savedScrollY || 0)
@@ -1924,6 +2008,7 @@ function renderView() {
   if (table && prevLeft) table.scrollLeft = prevLeft
   updateOffsets()
   onWindowScroll()
+  trackSections()
 }
 
 // ---- scroll behaviour ----
