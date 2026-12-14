@@ -376,9 +376,15 @@ const styles = /* css */ `
     .lav-pdp-chat:hover, .lav-pdp-cmp:hover { background: rgba(156,163,175,.2) !important; }
   }
   .lav-pdp-cmp.is-active { background: var(--lav-primary-20) !important; box-shadow: 0 0 0 1px var(--lav-primary) !important; }
-  .lav-pdp-bar { flex-wrap: wrap !important; gap: 10px 8px !important; padding: 12px 8px !important; }
-  .lav-pdp-bar > .lav-pdp-buy { flex: 0 0 100% !important; height: 40px; }
-  .lav-pdp-bar > .lav-pdp-chat, .lav-pdp-bar > .lav-pdp-cmp { flex: 1 1 0 !important; width: auto !important; height: 40px !important; min-width: 0; margin: 0 !important; }
+  /* mobile sticky bar: one row, a big Buy button + two 40px icon buttons (chat, compare) */
+  .lav-pdp-bar { flex-wrap: nowrap !important; align-items: center !important; gap: 8px !important; padding: 12px 8px !important; }
+  .lav-pdp-bar > .lav-pdp-buy { flex: 1 1 0 !important; min-width: 0; width: auto !important; height: 40px; white-space: nowrap; }
+  .lav-pdp-bar > .lav-pdp-chat, .lav-pdp-bar > .lav-pdp-cmp {
+    flex: 0 0 40px !important; width: 40px !important; height: 40px !important; min-width: 40px; margin: 0 !important; padding: 0 !important;
+  }
+  .lav-pdp-bar > .lav-pdp-cmp > span { display: none; }
+  .lav-pdp-bar > .lav-pdp-chat .lav-ico { width: 20px; height: 21px; }
+  .lav-pdp-bar > .lav-pdp-cmp .lav-ico { font-size: 22px; }
 
   /* ---------- Nav icon + dropdown ---------- */
   .lav-nav-compare { position: relative; display: flex; align-items: center; }
@@ -593,6 +599,34 @@ const styles = /* css */ `
   .lav-cinfo { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
   .lav-card__media { position: relative; height: 110px; border-radius: 4px; overflow: hidden; background: var(--lav-surface-2); flex: none; }
   .lav-card__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .lav-card__media[data-lav="zoom"], .lav-hthumb[data-lav="zoom"] { cursor: zoom-in; }
+
+  /* image lightbox */
+  .lav-lb { position: fixed; inset: 0; z-index: 10003; display: flex; align-items: center; justify-content: center; }
+  .lav-lb__bg { position: absolute; inset: 0; background: rgba(0,0,0,.85); }
+  .lav-lb__img {
+    position: relative; max-width: calc(100% - 152px); max-height: calc(100% - 112px); object-fit: contain; border-radius: 4px;
+    user-select: none; -webkit-user-drag: none;
+  }
+  .lav-lb__btn {
+    position: absolute; z-index: 1; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 9999px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.14); color: #fff; font-size: 22px;
+  }
+  @media (hover: hover) { .lav-lb__btn:hover { background: rgba(255,255,255,.26); } }
+  .lav-lb__close { top: 16px; right: 16px; }
+  .lav-lb__nav { top: 50%; margin-top: -22px; }
+  .lav-lb__prev { left: 16px; }
+  .lav-lb__next { right: 16px; }
+  .lav-lb__prev .lav-ico { transform: rotate(90deg); }
+  .lav-lb__next .lav-ico { transform: rotate(-90deg); }
+  .lav-lb__count { position: absolute; z-index: 1; top: 26px; left: 0; right: 0; text-align: center; color: #fff; font-size: 14px; line-height: 20px; font-weight: 500; pointer-events: none; }
+  .lav-lb.is-single .lav-lb__nav, .lav-lb.is-single .lav-lb__count { display: none; }
+  @media (max-width: 767px) {
+    .lav-lb__img { max-width: 100%; max-height: calc(100% - 136px); border-radius: 0; }
+    .lav-lb__nav { top: auto; bottom: 24px; margin-top: 0; }
+    .lav-lb__prev { left: calc(50% - 56px); }
+    .lav-lb__next { right: calc(50% - 56px); }
+  }
   .lav-x {
     position: absolute; top: 4px; right: 4px; z-index: 2; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px;
     display: flex; align-items: center; justify-content: center; background: var(--lav-surface-2); color: var(--lav-fg); cursor: pointer; font-size: 18px;
@@ -803,7 +837,10 @@ const lav = {
   seenSections: new Set(), // sections already reported as viewed
   secObserver: null,
   popByHover: false, // the dropdown was opened by hovering the nav icon
-  accountCache: {} // id -> raw account objects seen on PLP/PDP
+  accountCache: {}, // id -> raw account objects seen on PLP/PDP
+  lb: null, // open image lightbox: { el, id, urls, i, bodyOverflow }
+  galleryLoads: {}, // account id -> pending / finished gallery request
+  galleryTried: new Set() // accounts whose gallery was already prefetched in the background
 }
 
 initExp()
@@ -824,6 +861,11 @@ async function initExp() {
   // Delegated listeners are attached exactly once per page load
   document.addEventListener('click', onDocClick, true)
   document.addEventListener('keydown', (e) => {
+    if (lav.lb && ['Escape', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      if (e.key === 'Escape') closeLightbox()
+      else stepLightbox(e.key === 'ArrowRight' ? 1 : -1)
+      return
+    }
     if (e.key === 'Escape') {
       closePop()
       closeMenus()
@@ -841,6 +883,8 @@ async function initExp() {
   window.addEventListener('resize', followToast)
   window.addEventListener('hashchange', scheduleSync)
   window.addEventListener('popstate', scheduleSync)
+  window.addEventListener('hashchange', closeLightbox)
+  window.addEventListener('popstate', closeLightbox)
   window.addEventListener('storage', (e) => {
     if (e.key !== STORAGE_KEY) return
     loadState()
@@ -1046,6 +1090,12 @@ async function fetchAccount(href) {
   return json?.props?.account || null
 }
 
+function galleryUrls(account) {
+  const g = ((account && account.gallery) || []).map((x) => x && x.url).filter(Boolean)
+  if (g.length) return g
+  return ((account && account.media) || []).filter((x) => typeof x === 'string' && x)
+}
+
 // Compact, storable representation of a listing
 function buildSnapshot(account, dom = {}, game) {
   game = game || account.game
@@ -1059,6 +1109,7 @@ function buildSnapshot(account, dom = {}, game) {
     game: { slug: game.slug, name: game.name },
     title: account.title || '',
     img: dom.img || optimizeImg(first, 520, 300),
+    gallery: galleryUrls(account), // full-size images for the lightbox
     price: priceText,
     priceNum: parsePrice(priceText),
     cur: String(priceText).replace(/[\d.,\s]/g, ''),
@@ -1151,11 +1202,8 @@ function syncPdp(page) {
       if (isBar) {
         // the site sizes this button with an !important utility inside a cascade layer; only inline !important wins
         chat.style.setProperty('height', '40px', 'important')
-        chat.style.setProperty('width', 'auto', 'important')
-      }
-      // the mobile bar button is icon-only: the design shows a label
-      if (!chat.textContent.trim() && !_$('.lav-chat-label', chat)) {
-        chat.insertAdjacentHTML('afterbegin', '<span class="lav-chat-label">Chat With Seller</span>')
+        chat.style.setProperty('width', '40px', 'important')
+        chat.setAttribute('aria-label', 'Chat with seller') // icon-only in the bar
       }
       if (!_$('.lav-ico', chat)) chat.insertAdjacentHTML('beforeend', getSvg('chat'))
     }
@@ -1199,6 +1247,7 @@ function setBtnState(btn, active) {
   btn.dataset.state = state
   btn.classList.toggle('is-active', active)
   btn.setAttribute('aria-pressed', active ? 'true' : 'false')
+  btn.setAttribute('aria-label', active ? 'Added to compare' : 'Compare') // icon-only in the mobile PDP bar
   btn.innerHTML = `<span>${active ? 'Added' : 'Compare'}</span>${getSvg(active ? 'check' : 'scale')}`
 }
 
@@ -1648,7 +1697,138 @@ function onDocClick(e) {
     case 'dot':
       scrollToDot(+el.dataset.i)
       break
+    case 'zoom':
+      pushDataLayer(
+        'exp_comparison_image_click',
+        'Account image',
+        'click',
+        el.closest('.lav-compact') ? 'Sticky Comparison Card' : el.classList.contains('lav-hthumb') ? 'Comparison Table Thumbnail' : 'Comparison Card'
+      )
+      openLightbox(el.dataset.id)
+      break
+    case 'lb-close':
+      closeLightbox()
+      break
+    case 'lb-prev':
+      stepLightbox(-1)
+      break
+    case 'lb-next':
+      stepLightbox(1)
+      break
   }
+}
+
+/* ===================== Image lightbox ===================== */
+// Click on an account image opens its full gallery (like the listing does)
+function openLightbox(id) {
+  const g = getGroup(lav.viewSlug)
+  const item = g && g.items.find((i) => String(i.id) === String(id))
+  if (!item) return
+  closeLightbox()
+
+  const el = document.createElement('div')
+  el.className = 'lav-lb'
+  el.setAttribute('role', 'dialog')
+  el.setAttribute('aria-modal', 'true')
+  el.setAttribute('aria-label', 'Account images')
+  el.innerHTML = /* html */ `
+    <div class="lav-lb__bg" data-lav="lb-close"></div>
+    <img class="lav-lb__img" alt="">
+    <div class="lav-lb__count"></div>
+    <button type="button" class="lav-lb__btn lav-lb__close" data-lav="lb-close" aria-label="Close">${getSvg('x')}</button>
+    <button type="button" class="lav-lb__btn lav-lb__nav lav-lb__prev" data-lav="lb-prev" aria-label="Previous image">${getSvg('chevron')}</button>
+    <button type="button" class="lav-lb__btn lav-lb__nav lav-lb__next" data-lav="lb-next" aria-label="Next image">${getSvg('chevron')}</button>`
+  lav.root.appendChild(el)
+
+  // swipe on touch devices
+  let x0 = null
+  el.addEventListener('touchstart', (e) => (x0 = e.touches[0].clientX), { passive: true })
+  el.addEventListener(
+    'touchend',
+    (e) => {
+      if (x0 === null) return
+      const dx = e.changedTouches[0].clientX - x0
+      x0 = null
+      if (Math.abs(dx) > 50) stepLightbox(dx < 0 ? 1 : -1)
+    },
+    { passive: true }
+  )
+
+  lav.lb = {
+    el,
+    id: String(id),
+    urls: item.gallery && item.gallery.length ? item.gallery : [item.img],
+    i: 0,
+    bodyOverflow: document.body.style.overflow
+  }
+  document.body.style.overflow = 'hidden'
+  showLightboxSlide(0)
+
+  // gallery not stored yet (still loading in the background, or the account was saved earlier): the slides update when it arrives
+  if (!(item.gallery && item.gallery.length)) {
+    loadGallery(item).catch((e) => console.warn('** Compare gallery error **', e))
+  }
+}
+
+// Accounts saved before galleries were stored: load them as soon as the comparison opens,
+// so the lightbox already has every image on the first click
+function prefetchGalleries(slug) {
+  const g = getGroup(slug)
+  if (!g) return
+  g.items.forEach((item) => {
+    if ((item.gallery && item.gallery.length) || lav.galleryTried.has(item.id)) return
+    lav.galleryTried.add(item.id)
+    loadGallery(item).catch((e) => console.warn('** Compare gallery error **', e))
+  })
+}
+
+// Resolves with the account's full-size image urls, stores them, and updates the lightbox if it is showing this account
+function loadGallery(item) {
+  const key = String(item.id)
+  if (lav.galleryLoads[key]) return lav.galleryLoads[key]
+  const p = (async () => {
+    let acc = lav.accountCache[item.id]
+    if (!acc || !acc.gallery) acc = await fetchAccount(item.url)
+    const urls = galleryUrls(acc)
+    if (urls.length) {
+      item.gallery = urls
+      saveState()
+      if (lav.lb && lav.lb.id === key) {
+        lav.lb.urls = urls
+        showLightboxSlide(lav.lb.i)
+      }
+    }
+    return urls
+  })()
+  lav.galleryLoads[key] = p
+  // a failed or empty load can be retried (the next click on the image)
+  p.then((urls) => urls.length || delete lav.galleryLoads[key], () => delete lav.galleryLoads[key])
+  return p
+}
+
+function showLightboxSlide(i) {
+  const lb = lav.lb
+  if (!lb) return
+  const n = lb.urls.length
+  lb.i = ((i % n) + n) % n
+  _$('.lav-lb__img', lb.el).src = lb.urls[lb.i]
+  _$('.lav-lb__count', lb.el).textContent = `${lb.i + 1} / ${n}`
+  lb.el.classList.toggle('is-single', n < 2)
+  // warm up the neighbours so arrows feel instant
+  ;[lb.i - 1, lb.i + 1].forEach((k) => {
+    if (n > 1) new Image().src = lb.urls[((k % n) + n) % n]
+  })
+}
+
+function stepLightbox(d) {
+  if (lav.lb) showLightboxSlide(lav.lb.i + d)
+}
+
+function closeLightbox() {
+  if (!lav.lb) return
+  lav.lb.el.remove()
+  document.body.style.overflow = lav.lb.bodyOverflow
+  lav.lb = null
 }
 
 function closeMenus() {
@@ -1868,7 +2048,7 @@ function cardHtml(a, slug, compact) {
   const ratingLine = s.rating ? `<span><span class="lav-star">${getSvg('star-solid')}</span> ${esc(s.rating)}${s.ratings != null ? ` (${fmtNumber(+s.ratings)})` : ''}</span>` : ''
   return /* html */ `
     <div class="lav-card${compact ? ' lav-card--compact' : ''}" data-id="${esc(a.id)}">
-      <div class="lav-card__media">
+      <div class="lav-card__media" data-lav="zoom" data-id="${esc(a.id)}">
         <img src="${esc(a.img)}" alt="" loading="lazy">
         <button type="button" class="lav-x" data-lav="remove" data-id="${esc(a.id)}" aria-label="Remove account">${getSvg('x')}</button>
       </div>
@@ -1974,7 +2154,7 @@ function renderView() {
         <div class="lav-sec" data-sec="${sec.id}">
           <div class="lav-row lav-row--head"><div class="lav-lbl">${getSvg(sec.icon)}<span>${esc(sec.title)}</span></div>${
             // mobile only (Figma): account thumbnails in the first section heading, one per column
-            secIdx === 0 ? items.map((a) => `<div class="lav-hthumb"><img src="${esc(a.img)}" alt="" loading="lazy"></div>`).join('') : ''
+            secIdx === 0 ? items.map((a) => `<div class="lav-hthumb" data-lav="zoom" data-id="${esc(a.id)}"><img src="${esc(a.img)}" alt="" loading="lazy"></div>`).join('') : ''
           }</div>
           ${rows
             .map(({ row, vals, best }, idx) => {
@@ -2009,6 +2189,7 @@ function renderView() {
   updateOffsets()
   onWindowScroll()
   trackSections()
+  prefetchGalleries(slug)
 }
 
 // ---- scroll behaviour ----
