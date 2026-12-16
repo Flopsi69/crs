@@ -356,10 +356,37 @@ const styles = /* css */ `
   .lav-compare-btn.is-active { border-color: var(--lav-primary); background: var(--lav-primary-20); color: var(--lav-fg); }
   .lav-compare-btn.is-active .lav-ico { color: var(--lav-link); }
 
-  /* PLP card (Figma 7333:35631): price, then a big Buy button and an icon-only outlined compare pill, all in one row */
+  /* PLP card (Figma 7333:35631 / 7333:41955): price, a Buy button and an icon-only outlined compare pill, ALWAYS in one row.
+     Buy takes the space left (its side padding is tight, as in the "limit width" design); on narrower cards the price and
+     the gaps are scaled down first (the card body is a size container), and only then the Buy arrow is dropped. */
+  .lav-card-body { container-type: inline-size; }
   .lav-card-row { flex-wrap: nowrap !important; align-items: center !important; gap: 10px !important; }
   .lav-card-row > .lav-plp-price { flex: 0 0 auto !important; }
-  .lav-card-row > .lav-buy { flex: 1 1 0 !important; min-width: 0; height: 40px; }
+  .lav-card-row > .lav-plp-price > span:first-child { font-size: 24px !important; line-height: 36px !important; }
+  .lav-card-row > .lav-buy { flex: 1 1 0 !important; min-width: 0; height: 40px; padding-left: 10px !important; padding-right: 10px !important; }
+  @container (max-width: 289px) {
+    .lav-card-row { gap: 8px !important; }
+    .lav-card-row > .lav-plp-price { gap: 3px !important; }
+    .lav-card-row > .lav-plp-price > span:first-child { font-size: 20px !important; line-height: 32px !important; }
+    .lav-card-row > .lav-plp-price > span:nth-child(2) { font-size: 12px !important; }
+    .lav-card-row > .lav-compare-btn { margin-left: -2px !important; }
+  }
+  @container (max-width: 269px) {
+    .lav-card-row { gap: 6px !important; }
+    .lav-card-row > .lav-plp-price > span:first-child { font-size: 18px !important; line-height: 28px !important; }
+    .lav-card-row > .lav-plp-price > span:nth-child(2) { font-size: 11px !important; }
+    .lav-card-row > .lav-compare-btn { margin-left: 0 !important; }
+  }
+  /* very narrow: the currency code goes (the symbol stays), then the Buy arrow, and the compare pill gets a bit smaller */
+  @container (max-width: 249px) {
+    .lav-card-row > .lav-plp-price > span:nth-child(2) { display: none; }
+    .lav-card-row > .lav-buy { padding-left: 8px !important; padding-right: 8px !important; }
+  }
+  @container (max-width: 229px) {
+    .lav-card-row > .lav-plp-price > span:first-child { font-size: 16px !important; line-height: 24px !important; }
+    .lav-card-row > .lav-buy > i { display: none; }
+    .lav-card-row > .lav-compare-btn { flex-basis: 34px !important; width: 34px !important; }
+  }
   .lav-card-row > .lav-compare-btn {
     flex: 0 0 39px !important; width: 39px; height: 40px; padding: 0; margin-left: -4px;
     border-color: rgba(255,255,255,.3); background: transparent;
@@ -1187,6 +1214,7 @@ function syncCards(page) {
     const buy = [...row.children].find((c) => c.tagName === 'BUTTON')
     if (!buy) return
     keepClass(row, 'lav-card-row')
+    if (row.parentElement) keepClass(row.parentElement, 'lav-card-body') // size container: the price / Buy compaction follows the card width
     keepClass(priceEl.parentElement, 'lav-plp-price')
     keepClass(buy, 'lav-buy')
     const btn = createCompareBtn({ id, ctx: 'plp', slug })
