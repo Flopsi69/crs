@@ -313,6 +313,7 @@ const styles = /* css */ `
     --lav-best: #005b40; --lav-on-best: #f4f5f7; --lav-ok: #43e88c; --lav-star: #ffd341; --lav-warn-fg: #fbbf24; --lav-thumb-shadow: #010f34;
     /* "Added to compare" toast (Figma 7334:42376) */
     --lav-toast-bg: rgba(0,18,56,.3); --lav-toast-title: #f2f3f6; --lav-toast-desc: #c4c8d0;
+    --lav-toast-close-bg: #4a4654; --lav-toast-close-fg: #f2f3f6;
   }
   html.blue, html.purple, html.light, html.halloween, html.xmas {
     --lav-bg: hsl(var(--background)); --lav-fg: hsl(var(--foreground)); --lav-fg-soft: hsl(var(--foreground) / .9);
@@ -329,6 +330,7 @@ const styles = /* css */ `
     --lav-thumb-shadow: hsl(var(--background));
     --lav-toast-bg: linear-gradient(var(--lav-primary-10), var(--lav-primary-10)), var(--lav-float-bg);
     --lav-toast-title: var(--lav-fg); --lav-toast-desc: var(--lav-fg-2);
+    --lav-toast-close-bg: var(--lav-surface-3); --lav-toast-close-fg: var(--lav-fg);
   }
   html.light {
     --lav-row: #fff; --lav-row-alt: hsl(var(--background)); --lav-head: hsl(214 26% 93%); --lav-surface: #fff;
@@ -356,37 +358,15 @@ const styles = /* css */ `
   .lav-compare-btn.is-active { border-color: var(--lav-primary); background: var(--lav-primary-20); color: var(--lav-fg); }
   .lav-compare-btn.is-active .lav-ico { color: var(--lav-link); }
 
-  /* PLP card (Figma 7333:35631 / 7333:41955): price, a Buy button and an icon-only outlined compare pill, ALWAYS in one row.
-     Buy takes the space left (its side padding is tight, as in the "limit width" design); on narrower cards the price and
-     the gaps are scaled down first (the card body is a size container), and only then the Buy arrow is dropped. */
-  .lav-card-body { container-type: inline-size; }
+  /* PLP card (Figma 7333:35631 / 7333:41955 / 7347:733): price, a Buy button and an icon-only compare button, ALWAYS in one row.
+     Buy takes the space left (tight side padding, as in the "limit width" design). The card body is a size container
+     (14px side padding): narrower cards scale the price and gaps down, and cards under 270px switch to the compact look
+     (no Buy arrow, 12px label, compare icon without a border). Keep the base rules above the @container blocks. */
+  .lav-card-body { container-type: inline-size; padding-left: 14px !important; padding-right: 14px !important; }
   .lav-card-row { flex-wrap: nowrap !important; align-items: center !important; gap: 10px !important; }
   .lav-card-row > .lav-plp-price { flex: 0 0 auto !important; }
-  .lav-card-row > .lav-plp-price > span:first-child { font-size: 24px !important; line-height: 36px !important; }
+  .lav-card-row > .lav-plp-price > span:first-child { font-size: 22px !important; line-height: 36px !important; }
   .lav-card-row > .lav-buy { flex: 1 1 0 !important; min-width: 0; height: 40px; padding-left: 10px !important; padding-right: 10px !important; }
-  @container (max-width: 289px) {
-    .lav-card-row { gap: 8px !important; }
-    .lav-card-row > .lav-plp-price { gap: 3px !important; }
-    .lav-card-row > .lav-plp-price > span:first-child { font-size: 20px !important; line-height: 32px !important; }
-    .lav-card-row > .lav-plp-price > span:nth-child(2) { font-size: 12px !important; }
-    .lav-card-row > .lav-compare-btn { margin-left: -2px !important; }
-  }
-  @container (max-width: 269px) {
-    .lav-card-row { gap: 6px !important; }
-    .lav-card-row > .lav-plp-price > span:first-child { font-size: 18px !important; line-height: 28px !important; }
-    .lav-card-row > .lav-plp-price > span:nth-child(2) { font-size: 11px !important; }
-    .lav-card-row > .lav-compare-btn { margin-left: 0 !important; }
-  }
-  /* very narrow: the currency code goes (the symbol stays), then the Buy arrow, and the compare pill gets a bit smaller */
-  @container (max-width: 249px) {
-    .lav-card-row > .lav-plp-price > span:nth-child(2) { display: none; }
-    .lav-card-row > .lav-buy { padding-left: 8px !important; padding-right: 8px !important; }
-  }
-  @container (max-width: 229px) {
-    .lav-card-row > .lav-plp-price > span:first-child { font-size: 16px !important; line-height: 24px !important; }
-    .lav-card-row > .lav-buy > i { display: none; }
-    .lav-card-row > .lav-compare-btn { flex-basis: 34px !important; width: 34px !important; }
-  }
   .lav-card-row > .lav-compare-btn {
     flex: 0 0 39px !important; width: 39px; height: 40px; padding: 0; margin-left: -4px;
     border-color: rgba(255,255,255,.3); background: transparent;
@@ -398,6 +378,44 @@ const styles = /* css */ `
   @media (hover: hover) {
     .lav-card-row > .lav-compare-btn:not(.is-active):hover { background: rgba(156,163,175,.15); border-color: rgba(255,255,255,.5); }
     html.light .lav-card-row > .lav-compare-btn:not(.is-active):hover { border-color: var(--lav-btn-border-hover); }
+  }
+  @container (max-width: 289px) {
+    .lav-card-row { gap: 8px !important; }
+    .lav-card-row > .lav-plp-price { gap: 3px !important; }
+    .lav-card-row > .lav-plp-price > span:first-child { font-size: 20px !important; line-height: 32px !important; }
+    .lav-card-row > .lav-plp-price > span:nth-child(2) { font-size: 12px !important; }
+    .lav-card-row > .lav-compare-btn { margin-left: -2px !important; }
+  }
+  /* cards ~270-299px: Buy still has its arrow and 14px label, so the price is scaled down further to leave it room */
+  @container (max-width: 271px) {
+    .lav-card-row { gap: 6px !important; }
+    .lav-card-row > .lav-plp-price > span:first-child { font-size: 17px !important; line-height: 28px !important; }
+    .lav-card-row > .lav-plp-price > span:nth-child(2) { font-size: 10px !important; }
+    .lav-card-row > .lav-buy { padding-left: 5px !important; padding-right: 5px !important; }
+    .lav-card-row > .lav-buy > i { margin-left: 2px !important; }
+    .lav-card-row > .lav-compare-btn { margin-left: 0 !important; }
+  }
+  /* card < 270px (= body content < 242px + 14px + 14px padding): compact look from the design */
+  @container (max-width: 241px) {
+    .lav-card-row { gap: 10px !important; }
+    .lav-card-row > .lav-plp-price > span:first-child { font-size: 20px !important; line-height: 32px !important; }
+    .lav-card-row > .lav-plp-price > span:nth-child(2) { font-size: 12px !important; }
+    .lav-card-row > .lav-buy { font-size: 12px !important; padding-left: 12px !important; padding-right: 12px !important; }
+    .lav-card-row > .lav-buy > i { display: none; }
+    .lav-card-row > .lav-compare-btn {
+      flex-basis: 24px !important; width: 24px !important; margin-left: -6px !important; /* 4px after Buy */
+      border: 0 !important; background: transparent !important; box-shadow: none !important;
+    }
+    .lav-card-row > .lav-compare-btn.is-active .lav-ico { color: var(--lav-link); }
+  }
+  /* very narrow cards or long prices: the currency code goes first (the symbol stays), then the price shrinks further */
+  @container (max-width: 221px) {
+    .lav-card-row > .lav-plp-price > span:first-child { font-size: 18px !important; line-height: 28px !important; }
+    .lav-card-row > .lav-plp-price > span:nth-child(2) { display: none; }
+    .lav-card-row > .lav-buy { padding-left: 8px !important; padding-right: 8px !important; }
+  }
+  @container (max-width: 201px) {
+    .lav-card-row > .lav-plp-price > span:first-child { font-size: 16px !important; line-height: 24px !important; }
   }
 
   /* PDP buy box + mobile sticky bar (Figma 7088:17063 / 7088:19886): pill buttons, icon on the right */
@@ -540,6 +558,15 @@ const styles = /* css */ `
     background: var(--lav-primary); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 11'%3E%3Cpath d='M0 11L1.88798 9.40247C4.92483 6.83284 7.35384 3.62155 9 0C10.6462 3.62155 13.0752 6.83284 16.112 9.40247L18 11H0Z' fill='%23000'/%3E%3C/svg%3E") center / 18px 11px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 11'%3E%3Cpath d='M0 11L1.88798 9.40247C4.92483 6.83284 7.35384 3.62155 9 0C10.6462 3.62155 13.0752 6.83284 16.112 9.40247L18 11H0Z' fill='%23000'/%3E%3C/svg%3E") center / 18px 11px no-repeat; /* Figma pointer shape */
   }
   .lav-toast.no-arrow::before { display: none; }
+  /* mobile only: the toast is sticky and has a close button on its top-right corner (Figma 7333:41784); on desktop it hides itself after 5s */
+  .lav-toast__close {
+    display: none; position: absolute; top: -9px; right: -2px; z-index: 2; width: 21px; height: 21px; box-sizing: border-box; padding: 0; margin: 0;
+    border: 0; border-radius: 9999px; background: var(--lav-toast-close-bg); color: var(--lav-toast-close-fg); cursor: pointer;
+    align-items: center; justify-content: center; line-height: 0; transition: filter .15s;
+  }
+  .lav-toast__close:hover { filter: brightness(1.2); }
+  .lav-toast__close .lav-ico { width: 8px; height: 8px; }
+  .lav-toast__close::after { content: ''; position: absolute; inset: -8px; } /* bigger tap area */
   .lav-toast__main { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .lav-toast__icon {
     width: 28px; height: 28px; box-sizing: border-box; border-radius: 9999px; background: var(--lav-primary); color: var(--lav-on-primary); flex: none;
@@ -565,6 +592,7 @@ const styles = /* css */ `
   .lav-toast.is-warn .lav-toast__link { color: var(--lav-warn-fg) !important; }
   @media (max-width: 639px) {
     .lav-toast { left: 16px; right: 16px; gap: 8px; padding: 8px 10px; justify-content: space-between; }
+    .lav-toast__close { display: flex; }
     .lav-toast__main { gap: 10px; flex: 1 1 auto; min-width: 0; }
     .lav-toast__thumbs { display: none; }
     .lav-toast__link { margin-left: 0; gap: 6px; font-size: 11px; flex: none; }
@@ -1447,8 +1475,13 @@ function ensureRoot() {
   document.body.appendChild(lav.root)
   _$('.lav-pop', lav.root).addEventListener('mouseenter', () => clearTimeout(lav.popTimer))
   _$('.lav-pop', lav.root).addEventListener('mouseleave', hoverClosePop)
-  _$('.lav-toast', lav.root).addEventListener('mouseenter', () => clearTimeout(lav.toastTimer))
-  _$('.lav-toast', lav.root).addEventListener('mouseleave', () => hideToast(1500))
+  // desktop: the toast waits while the pointer is over it (mobile: it is sticky, see showToast)
+  _$('.lav-toast', lav.root).addEventListener('mouseenter', () => !isMobileToast() && clearTimeout(lav.toastTimer))
+  _$('.lav-toast', lav.root).addEventListener('mouseleave', () => !isMobileToast() && hideToast(1500))
+}
+
+function isMobileToast() {
+  return window.matchMedia('(max-width: 639px)').matches
 }
 
 function navBottom() {
@@ -1482,7 +1515,7 @@ function positionToast() {
   if (!toast) return
   const icon = _$('.lav-nav-btn')
   const navVisible = navBottom() > 0
-  toast.style.top = Math.max(12, pinnedTopBottom() + 12) + 'px'
+  toast.style.top = Math.max(16, pinnedTopBottom() + 12) + 'px'
   const ir = icon && icon.getBoundingClientRect()
   if (ir && ir.width && navVisible) {
     const cx = ir.left + ir.width / 2
@@ -1532,11 +1565,14 @@ function showToast(kind, slug) {
         .map((i, idx) => `<img src="${esc(i.img)}" alt="" style="z-index:${idx + 1}">`)
         .join('')}</div>
     </div>
-    ${n ? `<a class="lav-toast__link" data-lav="link" href="#compare/${esc(slug)}">Open comparison ${getSvg('toast-arrow')}</a>` : ''}`
+    ${n ? `<a class="lav-toast__link" data-lav="link" href="#compare/${esc(slug)}">Open comparison ${getSvg('toast-arrow')}</a>` : ''}
+    <button type="button" class="lav-toast__close" data-lav="toast-close" aria-label="Close">${getSvg('close-thin')}</button>`
 
   positionToast()
   requestAnimationFrame(() => toast.classList.add('is-show'))
-  hideToast(3000)
+  // mobile: stays until closed with the × button; desktop: hides after 5s
+  clearTimeout(lav.toastTimer)
+  if (!isMobileToast()) hideToast(5000)
 }
 
 function hideToast(delayMs = 0) {
@@ -1697,6 +1733,10 @@ function onDocClick(e) {
     case 'close-pop':
       if (el.classList.contains('lav-pop__close')) pushDataLayer('exp_comparison_menu_close_click', 'Close button', 'click', 'Your Comparisons Menu')
       closePop()
+      break
+    case 'toast-close':
+      pushDataLayer('exp_comparison_toast_close_click', 'Close button', 'click', el.closest('.lav-toast.is-warn') ? 'Comparison Limit Toast' : 'Added to Compare Toast')
+      hideToast(0)
       break
     case 'link':
       pushDataLayer(
