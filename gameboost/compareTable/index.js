@@ -311,6 +311,8 @@ const styles = /* css */ `
     --lav-primary-10: rgba(37,99,235,.1); --lav-primary-16: rgba(37,99,235,.16); --lav-primary-20: rgba(37,99,235,.2); --lav-primary-25: rgba(37,99,235,.25);
     --lav-float-bg: rgba(14,18,32,.8); --lav-sep: rgba(255,255,255,.1); --lav-btn-border: rgba(255,255,255,.52); --lav-btn-border-hover: #fff;
     --lav-best: #005b40; --lav-on-best: #f4f5f7; --lav-ok: #43e88c; --lav-star: #ffd341; --lav-warn-fg: #fbbf24; --lav-thumb-shadow: #010f34;
+    /* "Added to compare" toast (Figma 7334:42376) */
+    --lav-toast-bg: rgba(0,18,56,.3); --lav-toast-title: #f2f3f6; --lav-toast-desc: #c4c8d0;
   }
   html.blue, html.purple, html.light, html.halloween, html.xmas {
     --lav-bg: hsl(var(--background)); --lav-fg: hsl(var(--foreground)); --lav-fg-soft: hsl(var(--foreground) / .9);
@@ -325,6 +327,8 @@ const styles = /* css */ `
     --lav-float-bg: hsl(var(--popover) / .94); --lav-sep: hsl(var(--foreground) / .1);
     --lav-btn-border: hsl(var(--foreground) / .52); --lav-btn-border-hover: hsl(var(--foreground));
     --lav-thumb-shadow: hsl(var(--background));
+    --lav-toast-bg: linear-gradient(var(--lav-primary-10), var(--lav-primary-10)), var(--lav-float-bg);
+    --lav-toast-title: var(--lav-fg); --lav-toast-desc: var(--lav-fg-2);
   }
   html.light {
     --lav-row: #fff; --lav-row-alt: hsl(var(--background)); --lav-head: hsl(214 26% 93%); --lav-surface: #fff;
@@ -352,11 +356,22 @@ const styles = /* css */ `
   .lav-compare-btn.is-active { border-color: var(--lav-primary); background: var(--lav-primary-20); color: var(--lav-fg); }
   .lav-compare-btn.is-active .lav-ico { color: var(--lav-link); }
 
-  .lav-card-row { flex-wrap: wrap !important; row-gap: 12px !important; }
-  .lav-card-row > .lav-plp-price { flex: 0 0 100% !important; }
-  .lav-card-row > .lav-compare-btn,
+  /* PLP card (Figma 7333:35631): price, then a big Buy button and an icon-only outlined compare pill, all in one row */
+  .lav-card-row { flex-wrap: nowrap !important; align-items: center !important; gap: 10px !important; }
+  .lav-card-row > .lav-plp-price { flex: 0 0 auto !important; }
   .lav-card-row > .lav-buy { flex: 1 1 0 !important; min-width: 0; height: 40px; }
-  .lav-card-row > .lav-compare-btn { padding-left: 10px; padding-right: 10px; }
+  .lav-card-row > .lav-compare-btn {
+    flex: 0 0 39px !important; width: 39px; height: 40px; padding: 0; margin-left: -4px;
+    border-color: rgba(255,255,255,.3); background: transparent;
+  }
+  html.light .lav-card-row > .lav-compare-btn { border-color: var(--lav-btn-border); }
+  .lav-card-row > .lav-compare-btn > span { display: none; }
+  .lav-card-row > .lav-compare-btn .lav-ico { font-size: 21px; }
+  .lav-card-row > .lav-compare-btn.is-active { border-color: var(--lav-primary); background: var(--lav-primary-20); }
+  @media (hover: hover) {
+    .lav-card-row > .lav-compare-btn:not(.is-active):hover { background: rgba(156,163,175,.15); border-color: rgba(255,255,255,.5); }
+    html.light .lav-card-row > .lav-compare-btn:not(.is-active):hover { border-color: var(--lav-btn-border-hover); }
+  }
 
   /* PDP buy box + mobile sticky bar (Figma 7088:17063 / 7088:19886): pill buttons, icon on the right */
   .lav-pdp-buy { border-radius: 36px !important; min-height: 40px; }
@@ -488,7 +503,7 @@ const styles = /* css */ `
   .lav-toast {
     position: fixed; z-index: 10002; top: 72px; right: 16px; display: flex; align-items: center; gap: 24px; box-sizing: border-box;
     padding: 8px 12px; border-radius: 10px; border: 1px solid var(--lav-primary); max-width: calc(100vw - 32px);
-    background: linear-gradient(var(--lav-primary-10), var(--lav-primary-10)), var(--lav-float-bg);
+    background: var(--lav-toast-bg);
     backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); box-shadow: 0 24px 34px rgba(0,0,0,.35);
     opacity: 0; transform: translateY(-8px); pointer-events: none; transition: opacity .25s, transform .25s; visibility: hidden;
   }
@@ -504,8 +519,8 @@ const styles = /* css */ `
     display: flex; align-items: center; justify-content: center; font-size: 15px;
   }
   .lav-toast__text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .lav-toast__title { font-family: 'Red Hat Display', Manrope, sans-serif; font-size: 14px; font-weight: 700; line-height: 19px; color: var(--lav-fg); white-space: nowrap; }
-  .lav-toast__desc { font-family: 'Red Hat Display', Manrope, sans-serif; font-size: 12px; font-weight: 400; line-height: 17px; color: var(--lav-fg-2); white-space: nowrap; }
+  .lav-toast__title { font-family: 'Red Hat Display', Manrope, sans-serif; font-size: 14px; font-weight: 700; line-height: 19px; color: var(--lav-toast-title); white-space: nowrap; }
+  .lav-toast__desc { font-family: 'Red Hat Display', Manrope, sans-serif; font-size: 12px; font-weight: 400; line-height: 17px; color: var(--lav-toast-desc); white-space: nowrap; }
   .lav-toast__thumbs { display: flex; align-items: center; padding-left: 8px; margin-left: 4px; }
   .lav-toast__thumbs img {
     width: 57px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--lav-link); box-sizing: border-box;
@@ -1175,7 +1190,7 @@ function syncCards(page) {
     keepClass(priceEl.parentElement, 'lav-plp-price')
     keepClass(buy, 'lav-buy')
     const btn = createCompareBtn({ id, ctx: 'plp', slug })
-    buy.insertAdjacentElement('beforebegin', btn)
+    buy.insertAdjacentElement('afterend', btn)
   })
 }
 
