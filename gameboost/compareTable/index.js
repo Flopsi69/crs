@@ -312,8 +312,8 @@ const styles = /* css */ `
     --lav-float-bg: rgba(0,18,56,.3); /* Figma: the floating panels (toast, dropdown) */ --lav-sep: rgba(255,255,255,.1); --lav-btn-border: rgba(255,255,255,.52); --lav-btn-border-hover: #fff;
     --lav-best: #005b40; --lav-on-best: #f4f5f7; --lav-ok: #43e88c; --lav-star: #ffd341; --lav-warn-fg: #fbbf24; --lav-thumb-shadow: #010f34;
     /* "Added to compare" toast (Figma 7334:42376) */
-    /* the tint sits on a solid #161c25 underlay (Figma 7352:1712) so the text keeps its contrast over any page content */
-    --lav-toast-under: linear-gradient(#161c25, #161c25) 11px 15px / calc(100% - 22px) 31px no-repeat;
+    /* the tint sits on a solid #161c25 underlay (Figma 7352:1712) so the text keeps its contrast over any page content; it covers the whole toast, a smaller patch showed up as a stripe */
+    --lav-toast-under: linear-gradient(#161c25, #161c25);
     --lav-toast-bg: linear-gradient(var(--lav-float-bg), var(--lav-float-bg)), var(--lav-toast-under);
     --lav-toast-title: #f2f3f6; --lav-toast-desc: #c4c8d0;
     --lav-toast-close-bg: #615d75; --lav-toast-close-fg: #fff; /* a bit lighter than Figma's #3D394B: easier to see and to hit */
@@ -340,7 +340,7 @@ const styles = /* css */ `
   /* blue and Christmas themes: the floating panels use the same design colour as the default theme */
   html.blue, html.xmas {
     --lav-float-bg: rgba(0,18,56,.3);
-    --lav-toast-under: linear-gradient(#161c25, #161c25) 11px 15px / calc(100% - 22px) 31px no-repeat;
+    --lav-toast-under: linear-gradient(#161c25, #161c25);
     --lav-toast-bg: linear-gradient(var(--lav-float-bg), var(--lav-float-bg)), var(--lav-toast-under);
   }
   html.light {
