@@ -309,11 +309,15 @@ const styles = /* css */ `
     --lav-row: #0b1017; --lav-row-alt: #11141c; --lav-line: #19212d; --lav-line-2: #293647; --lav-line-3: #3d5069;
     --lav-primary: #2563eb; --lav-primary-hover: #1d4fd8; --lav-on-primary: #fafafa; --lav-link: #3896f8;
     --lav-primary-10: rgba(37,99,235,.1); --lav-primary-16: rgba(37,99,235,.16); --lav-primary-20: rgba(37,99,235,.2); --lav-primary-25: rgba(37,99,235,.25);
-    --lav-float-bg: rgba(14,18,32,.8); --lav-sep: rgba(255,255,255,.1); --lav-btn-border: rgba(255,255,255,.52); --lav-btn-border-hover: #fff;
+    --lav-float-bg: rgba(0,18,56,.3); /* Figma: the floating panels (toast, dropdown) */ --lav-sep: rgba(255,255,255,.1); --lav-btn-border: rgba(255,255,255,.52); --lav-btn-border-hover: #fff;
     --lav-best: #005b40; --lav-on-best: #f4f5f7; --lav-ok: #43e88c; --lav-star: #ffd341; --lav-warn-fg: #fbbf24; --lav-thumb-shadow: #010f34;
     /* "Added to compare" toast (Figma 7334:42376) */
-    --lav-toast-bg: rgba(0,18,56,.3); --lav-toast-title: #f2f3f6; --lav-toast-desc: #c4c8d0;
-    --lav-toast-close-bg: #4a4654; --lav-toast-close-fg: #f2f3f6;
+    /* the tint sits on a solid #161c25 underlay (Figma 7352:1712) so the text keeps its contrast over any page content */
+    --lav-toast-under: linear-gradient(#161c25, #161c25) 11px 15px / calc(100% - 22px) 31px no-repeat;
+    --lav-toast-bg: linear-gradient(var(--lav-float-bg), var(--lav-float-bg)), var(--lav-toast-under);
+    --lav-toast-title: #f2f3f6; --lav-toast-desc: #c4c8d0;
+    --lav-toast-close-bg: #615d75; --lav-toast-close-fg: #fff; /* a bit lighter than Figma's #3D394B: easier to see and to hit */
+    --lav-toast-scrim: #181a20;
   }
   html.blue, html.purple, html.light, html.halloween, html.xmas {
     --lav-bg: hsl(var(--background)); --lav-fg: hsl(var(--foreground)); --lav-fg-soft: hsl(var(--foreground) / .9);
@@ -328,9 +332,16 @@ const styles = /* css */ `
     --lav-float-bg: hsl(var(--popover) / .94); --lav-sep: hsl(var(--foreground) / .1);
     --lav-btn-border: hsl(var(--foreground) / .52); --lav-btn-border-hover: hsl(var(--foreground));
     --lav-thumb-shadow: hsl(var(--background));
+    --lav-toast-under: linear-gradient(transparent, transparent);
     --lav-toast-bg: linear-gradient(var(--lav-primary-10), var(--lav-primary-10)), var(--lav-float-bg);
     --lav-toast-title: var(--lav-fg); --lav-toast-desc: var(--lav-fg-2);
-    --lav-toast-close-bg: var(--lav-surface-3); --lav-toast-close-fg: var(--lav-fg);
+    --lav-toast-close-bg: var(--lav-surface-3); --lav-toast-close-fg: var(--lav-fg); --lav-toast-scrim: var(--lav-bg);
+  }
+  /* blue and Christmas themes: the floating panels use the same design colour as the default theme */
+  html.blue, html.xmas {
+    --lav-float-bg: rgba(0,18,56,.3);
+    --lav-toast-under: linear-gradient(#161c25, #161c25) 11px 15px / calc(100% - 22px) 31px no-repeat;
+    --lav-toast-bg: linear-gradient(var(--lav-float-bg), var(--lav-float-bg)), var(--lav-toast-under);
   }
   html.light {
     --lav-row: #fff; --lav-row-alt: hsl(var(--background)); --lav-head: hsl(214 26% 93%); --lav-surface: #fff;
@@ -560,13 +571,20 @@ const styles = /* css */ `
   .lav-toast.no-arrow::before { display: none; }
   /* mobile only: the toast is sticky and has a close button on its top-right corner (Figma 7333:41784); on desktop it hides itself after 5s */
   .lav-toast__close {
-    display: none; position: absolute; top: -9px; right: -2px; z-index: 2; width: 21px; height: 21px; box-sizing: border-box; padding: 0; margin: 0;
+    display: none; position: absolute; top: -14px; right: -1px; z-index: 2; width: 21px; height: 21px; box-sizing: border-box; padding: 0; margin: 0;
     border: 0; border-radius: 9999px; background: var(--lav-toast-close-bg); color: var(--lav-toast-close-fg); cursor: pointer;
     align-items: center; justify-content: center; line-height: 0; transition: filter .15s;
   }
   .lav-toast__close:hover { filter: brightness(1.2); }
-  .lav-toast__close .lav-ico { width: 8px; height: 8px; }
-  .lav-toast__close::after { content: ''; position: absolute; inset: -8px; } /* bigger tap area */
+  .lav-toast__close .lav-ico { width: 9px; height: 9px; }
+  .lav-toast__close .lav-ico path { stroke-width: 1.5; }
+  .lav-toast__close::after { content: ''; position: absolute; inset: -9px -9px -7px; } /* bigger tap area */
+  /* mobile, page scrolled (the header is gone): the top of the screen is darkened behind the toast (Figma 7352:1710) */
+  .lav-toast-scrim {
+    position: fixed; z-index: 10001; top: 0; left: 0; right: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .25s;
+    background: linear-gradient(to bottom, var(--lav-toast-scrim) 38.943%, transparent);
+  }
+  .lav-toast.is-show ~ .lav-toast-scrim.is-pinned { opacity: 1; }
   .lav-toast__main { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .lav-toast__icon {
     width: 28px; height: 28px; box-sizing: border-box; border-radius: 9999px; background: var(--lav-primary); color: var(--lav-on-primary); flex: none;
@@ -585,19 +603,26 @@ const styles = /* css */ `
     display: inline-flex; align-items: center; gap: 9px; font-family: 'Red Hat Display', Manrope, sans-serif; font-size: 12px; line-height: 17px; font-weight: 700; color: var(--lav-link) !important;
     text-decoration: none !important; white-space: nowrap; margin-left: 12px;
   }
-  .lav-toast__link .lav-ico { width: 12.92px; height: 11.6px; }
-  .lav-toast.is-warn { border-color: #f59e0b; background: linear-gradient(rgba(245,158,11,.12), rgba(245,158,11,.12)), var(--lav-float-bg); }
+  .lav-toast__link .lav-ico { width: 12.92px; height: 11.6px; margin: 0 -1.12px 0 -.8px; } /* Figma: the arrow's layout box is 11x10 */
+  .lav-toast.is-warn { border-color: #f59e0b; background: linear-gradient(rgba(245,158,11,.12), rgba(245,158,11,.12)), linear-gradient(var(--lav-float-bg), var(--lav-float-bg)), var(--lav-toast-under); }
   .lav-toast.is-warn::before { background: #f59e0b; }
   .lav-toast.is-warn .lav-toast__icon { background: #f59e0b; color: #1a1306; }
   .lav-toast.is-warn .lav-toast__link { color: var(--lav-warn-fg) !important; }
   @media (max-width: 639px) {
-    .lav-toast { left: 16px; right: 16px; gap: 8px; padding: 8px 10px; justify-content: space-between; }
+    /* Figma 7352:1711: 358px wide at 390, 12px side padding, 12px / 9px gaps, 12px link */
+    .lav-toast { left: 16px; right: 16px; gap: 8px; padding: 8px 12px; justify-content: space-between; } /* the gap grows to the design's 24px when there is room */
     .lav-toast__close { display: flex; }
-    .lav-toast__main { gap: 10px; flex: 1 1 auto; min-width: 0; }
+    .lav-toast__main { flex: 1 1 auto; min-width: 0; }
     .lav-toast__thumbs { display: none; }
-    .lav-toast__link { margin-left: 0; gap: 6px; font-size: 11px; flex: none; }
+    .lav-toast__link { margin-left: 0; flex: none; }
     /* one line each, as in the design; the text column gives way before the link does */
     .lav-toast__title, .lav-toast__desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  /* phones narrower than ~385px: the design sizes no longer fit one line next to the link, tighten them */
+  @media (max-width: 384px) {
+    .lav-toast { gap: 8px; padding: 8px 10px; }
+    .lav-toast__main { gap: 10px; }
+    .lav-toast__link { gap: 6px; font-size: 11px; }
   }
   /* below ~360px the one-line text cannot fit next to the link: let it wrap instead of cutting it off */
   @media (max-width: 359px) {
@@ -1471,7 +1496,8 @@ function ensureRoot() {
   lav.root.innerHTML = /* html */ `
     <div class="lav-backdrop" data-lav="close-pop"></div>
     <div class="lav-pop" role="dialog" aria-label="Your comparisons"></div>
-    <div class="lav-toast" role="status"></div>`
+    <div class="lav-toast" role="status"></div>
+    <div class="lav-toast-scrim"></div>`
   document.body.appendChild(lav.root)
   _$('.lav-pop', lav.root).addEventListener('mouseenter', () => clearTimeout(lav.popTimer))
   _$('.lav-pop', lav.root).addEventListener('mouseleave', hoverClosePop)
@@ -1515,7 +1541,8 @@ function positionToast() {
   if (!toast) return
   const icon = _$('.lav-nav-btn')
   const navVisible = navBottom() > 0
-  toast.style.top = Math.max(16, pinnedTopBottom() + 12) + 'px'
+  const pinned = pinnedTopBottom()
+  toast.style.top = Math.max(17, pinned + 12) + 'px'
   const ir = icon && icon.getBoundingClientRect()
   if (ir && ir.width && navVisible) {
     const cx = ir.left + ir.width / 2
@@ -1532,6 +1559,15 @@ function positionToast() {
   } else {
     if (window.innerWidth < 640) toast.style.right = toast.style.left = ''
     toast.classList.add('no-arrow')
+  }
+  // darken the top of the screen behind a sticky (mobile) toast once the header has scrolled away
+  const scrim = _$('.lav-toast-scrim', lav.root)
+  if (scrim) {
+    scrim.classList.toggle('is-pinned', isMobileToast() && !navVisible)
+    // start under a bar the site pins to the top (Search / Filters): it must stay visible and usable
+    const from = navVisible ? 0 : Math.round(pinned)
+    scrim.style.top = from + 'px'
+    scrim.style.height = Math.max(0, (parseFloat(toast.style.top) || 0) + toast.offsetHeight - from) + 'px'
   }
 }
 
