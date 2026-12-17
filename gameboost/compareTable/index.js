@@ -921,6 +921,7 @@ const lav = {
   viewSlug: null,
   diffOnly: false,
   toastTimer: null,
+  toastSticky: false, // the visible toast stays until closed (mobile "Added to compare" only)
   popTimer: null,
   syncTimer: null,
   savedScrollY: 0,
@@ -1016,6 +1017,7 @@ function syncAll() {
     syncPage()
     syncView()
     refreshButtons()
+    hideToastOutsideScope()
   } catch (e) {
     console.error('** Compare sync error **', e)
   }
@@ -1224,6 +1226,15 @@ function buildSnapshot(account, dom = {}, game) {
 }
 
 /* ===================== Page integration (PLP / PDP) ===================== */
+// The toast can outlive a page change when it is sticky: drop it on pages the experiment does not run on (checkout etc.)
+function hideToastOutsideScope() {
+  const page = getPage()
+  if (!page) return
+  const comp = String(page.component || '')
+  if (comp === PLP_COMPONENT || comp === PDP_COMPONENT || comp.startsWith(GAME_HOME_PREFIX)) return
+  if (lav.root && _$('.lav-toast.is-show', lav.root)) hideToast(0)
+}
+
 function syncPage() {
   const page = getPage()
   if (!page) return
@@ -1502,8 +1513,8 @@ function ensureRoot() {
   _$('.lav-pop', lav.root).addEventListener('mouseenter', () => clearTimeout(lav.popTimer))
   _$('.lav-pop', lav.root).addEventListener('mouseleave', hoverClosePop)
   // desktop: the toast waits while the pointer is over it (mobile: it is sticky, see showToast)
-  _$('.lav-toast', lav.root).addEventListener('mouseenter', () => !isMobileToast() && clearTimeout(lav.toastTimer))
-  _$('.lav-toast', lav.root).addEventListener('mouseleave', () => !isMobileToast() && hideToast(1500))
+  _$('.lav-toast', lav.root).addEventListener('mouseenter', () => !lav.toastSticky && clearTimeout(lav.toastTimer))
+  _$('.lav-toast', lav.root).addEventListener('mouseleave', () => !lav.toastSticky && hideToast(1500))
 }
 
 function isMobileToast() {
@@ -1606,9 +1617,10 @@ function showToast(kind, slug) {
 
   positionToast()
   requestAnimationFrame(() => toast.classList.add('is-show'))
-  // mobile: stays until closed with the × button; desktop: hides after 5s
+  // mobile "Added to compare": stays until closed with the × button; everything else (removed, limit, desktop) hides after 5s
+  lav.toastSticky = kind === 'added' && isMobileToast()
   clearTimeout(lav.toastTimer)
-  if (!isMobileToast()) hideToast(5000)
+  if (!lav.toastSticky) hideToast(5000)
 }
 
 function hideToast(delayMs = 0) {
