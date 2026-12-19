@@ -931,6 +931,8 @@ const lav = {
   viewCur: null, // currency the comparison was last rendered in
   viewTracked: null, // game slug the comparison-page view event was sent for
   seenSections: new Set(), // sections already reported as viewed
+  seenBtnViews: new Set(), // "<path>|<location>" of Compare buttons already reported as viewed
+  btnObserver: null,
   secObserver: null,
   popByHover: false, // the dropdown was opened by hovering the nav icon
   accountCache: {}, // id -> raw account objects seen on PLP/PDP
@@ -1373,7 +1375,32 @@ function refreshButtons() {
   _$$('.lav-compare-btn[data-lav-id]').forEach((btn) => {
     const slug = btn.dataset.lavSlug || pageSlug
     setBtnState(btn, !!slug && hasItem(slug, btn.dataset.lavId))
+    observeBtnView(btn)
   })
+}
+
+// Reports the Compare feature as viewed: once per button location (and page) when a button is on screen
+const observedBtns = new WeakSet()
+function observeBtnView(btn) {
+  if (observedBtns.has(btn) || !('IntersectionObserver' in window)) return
+  observedBtns.add(btn)
+  if (!lav.btnObserver) {
+    lav.btnObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return
+          lav.btnObserver.unobserve(entry.target)
+          const loc = compareBtnLoc(entry.target)
+          const key = location.pathname + '|' + loc
+          if (lav.seenBtnViews.has(key)) return
+          lav.seenBtnViews.add(key)
+          pushDataLayer('exp_comparison_feature_view', 'Compare', 'view', loc)
+        })
+      },
+      { threshold: 0.5 }
+    )
+  }
+  lav.btnObserver.observe(btn)
 }
 
 // Read what the user sees (another experiment rewrites prices in the DOM)
