@@ -1012,8 +1012,30 @@ function scheduleSync() {
 }
 
 // Idempotent: safe to run any number of times
+// The experiment is English only (all its copy is English): on any other site language it stays off
+function isActiveLocale() {
+  const locale = getPage()?.props?.locale
+  return !locale || locale === 'en'
+}
+
+// Switching the language can happen without a reload (SPA): detach everything the test added
+function disableExp() {
+  if (!stylesEl.isConnected && !lav.root) return
+  if (lav.viewSlug) closeView()
+  clearTimeout(lav.toastTimer)
+  stylesEl.remove() // all test styling lives here, the lav-* classes left on site elements become inert
+  _$$('.lav-compare-btn, .lav-nav-compare').forEach((el) => el.remove())
+  if (lav.view) lav.view.remove()
+  lav.view = null
+  if (lav.root) lav.root.remove()
+  lav.root = null
+  document.body.classList.remove('lav-compare-open')
+}
+
 function syncAll() {
   try {
+    if (!isActiveLocale()) return disableExp()
+    if (!stylesEl.isConnected) document.head.appendChild(stylesEl)
     ensureRoot()
     syncNav()
     syncPage()
@@ -2521,7 +2543,7 @@ if (
   waitFor(
     () => typeof clarity == 'function',
     () => {
-      clarity(...config.clarity)
+      if (isActiveLocale()) clarity(...config.clarity)
     }
   )
 }
