@@ -1499,6 +1499,8 @@ async function onToggle(btn) {
   }
 
   pushDataLayer('exp_comparison_add_click', 'Compare', 'click', compareBtnLoc(btn))
+  // Clarity segmentation workaround: tag sessions that clicked Compare
+  if (typeof clarity === 'function') clarity('set', 'exp_account_total_pricing', 'exp_comparison_add_click')
 
   const g = getGroup(slug)
   const dom = readDomContext(btn)
